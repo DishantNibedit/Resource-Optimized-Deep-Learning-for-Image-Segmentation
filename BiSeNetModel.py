@@ -96,37 +96,37 @@ class BiSeNetModel(nn.Module):
     def __init__(self, num_classes=21):
         super().__init__()
 
-        # Spatial Path - reduced channels
+        # Spatial Path
         self.spatial_path = nn.Sequential(
-            ConvBNReLU(3, 4, 3, 2, 1),  # 1/2
-            ConvBNReLU(4, 8, 3, 2, 1),  # 1/4
-            ConvBNReLU(8, 12, 3, 2, 1),  # 1/8
+            ConvBNReLU(3, 8, 3, 2, 1),  # 1/2
+            ConvBNReLU(8, 16, 3, 2, 1),  # 1/4
+            ConvBNReLU(16, 32, 3, 2, 1),  # 1/8
         )
 
-        # Context Path - reduced channels
+        # Context Path
         self.stem = nn.Sequential(
-            ConvBNReLU(3, 4, 3, 2, 1),
-            DepthwiseSeparableConv(4, 8, stride=2),  # 1/4
+            ConvBNReLU(3, 8, 3, 2, 1),
+            DepthwiseSeparableConv(8, 16, stride=2),  # 1/4
         )
 
         self.context3 = nn.Sequential(
-            ContextBlock(8, 12, 2, 2), ContextBlock(12, 12, 1, 2)
+            ContextBlock(16, 24, 2, 3), ContextBlock(24, 24, 1, 3)
         )
         self.context4 = nn.Sequential(
-            ContextBlock(12, 16, 2, 2), ContextBlock(16, 16, 1, 2)
+            ContextBlock(24, 48, 2, 3), ContextBlock(48, 48, 1, 3)
         )
         self.context5 = nn.Sequential(
-            ContextBlock(16, 20, 2, 2), ContextBlock(20, 20, 1, 2)
+            ContextBlock(48, 64, 2, 3), ContextBlock(64, 64, 1, 3)
         )
 
         self.global_context = nn.Sequential(
-            nn.AdaptiveAvgPool2d(1), ConvBNReLU(20, 20, 1, 1, 0)
+            nn.AdaptiveAvgPool2d(1), ConvBNReLU(64, 64, 1, 1, 0)
         )
 
-        self.bga = BilateralGuidedAggregationLayer(12, 20, 20)
+        self.bga = BilateralGuidedAggregationLayer(32, 64, 64)
 
         self.seg_head = nn.Sequential(
-            ConvBNReLU(20, 20, 3, 1, 1), nn.Conv2d(20, num_classes, 1)
+            ConvBNReLU(64, 64, 3, 1, 1), nn.Conv2d(64, num_classes, 1)
         )
 
     def forward(self, x):

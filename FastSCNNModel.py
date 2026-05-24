@@ -163,7 +163,7 @@ class RepBottleneck(nn.Module):
 
 
 class PPM(nn.Module):
-    def __init__(self, in_dim, reduction_dim, bins=(1, 2, 3)):
+    def __init__(self, in_dim, reduction_dim, bins=(1, 2, 3, 6)):
         super().__init__()
         self.features = nn.ModuleList()
         for bin_scale in bins:
@@ -218,34 +218,35 @@ class FastSCNNModel(nn.Module):
         super().__init__()
 
         self.learning_to_downsample = nn.Sequential(
-            nn.Conv2d(3, 8, 3, 2, 1, bias=False),
-            nn.BatchNorm2d(8),
+            nn.Conv2d(3, 16, 3, 2, 1, bias=False),
+            nn.BatchNorm2d(16),
             nn.ReLU(inplace=True),
-            DepthwiseSeparableConv(8, 12, stride=2),
-            DepthwiseSeparableConv(12, 16, stride=2),
+            DepthwiseSeparableConv(16, 24, stride=2),
+            DepthwiseSeparableConv(24, 32, stride=2),
         )
 
         self.global_feature_extractor = nn.Sequential(
-            RepBottleneck(16, 20, 2, 2),
-            RepBottleneck(20, 20, 1, 2),
-            RepBottleneck(20, 24, 2, 2),
-            RepBottleneck(24, 24, 1, 2),
+            RepBottleneck(32, 48, 2, 3),
+            RepBottleneck(48, 48, 1, 3),
+            RepBottleneck(48, 64, 2, 3),
+            RepBottleneck(64, 64, 1, 3),
         )
 
-        self.ppm = PPM(24, 8, bins=(1, 2, 3))
+        self.ppm = PPM(64, 16, bins=(1, 2, 3, 6))
         self.gf_conv = nn.Sequential(
-            nn.Conv2d(24 + 8 * 3, 24, 1, bias=False),
-            nn.BatchNorm2d(24),
+            nn.Conv2d(64 + 16 * 4, 64, 1, bias=False),
+            nn.BatchNorm2d(64),
             nn.ReLU(inplace=True),
         )
 
         self.feature_fusion = FeatureFusionModule(
-            higher_in_ch=16, lower_in_ch=24, out_ch=24
+            higher_in_ch=32, lower_in_ch=64, out_ch=64
         )
 
         self.classifier = nn.Sequential(
-            DepthwiseSeparableConv(24, 24, stride=1),
-            nn.Conv2d(24, num_classes, 1),
+            DepthwiseSeparableConv(64, 64, stride=1),
+            DepthwiseSeparableConv(64, 64, stride=1),
+            nn.Conv2d(64, num_classes, 1),
         )
 
     def forward(self, x):

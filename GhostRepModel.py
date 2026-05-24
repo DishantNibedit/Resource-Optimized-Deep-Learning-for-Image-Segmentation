@@ -189,26 +189,29 @@ class GhostRepModel(nn.Module):
         super().__init__()
 
         self.inc = nn.Sequential(
-            nn.Conv2d(3, 8, 3, 2, 1, bias=False),
-            nn.BatchNorm2d(8),
+            nn.Conv2d(3, 16, 3, 2, 1, bias=False),
+            nn.BatchNorm2d(16),
             nn.ReLU(inplace=True),
         )
 
-        self.down1 = GhostBottleneck(8, 16, 12, stride=2)
-        self.down2 = GhostBottleneck(12, 20, 16, stride=2)
-        self.down3 = GhostBottleneck(16, 24, 20, stride=2)
+        self.down1 = GhostBottleneck(16, 32, 24, stride=2)
+        self.down2 = GhostBottleneck(24, 48, 32, stride=2)
+        self.down3 = GhostBottleneck(32, 64, 48, stride=2)
+        self.down4 = GhostBottleneck(48, 96, 64, stride=2)
 
-        # Skip one downsampling level to reduce FLOPs
-        self.up3 = nn.Conv2d(20 + 16, 16, 1, bias=False)
-        self.dec3 = GhostModule(16, 16)
+        self.up4 = nn.Conv2d(64 + 48, 48, 1, bias=False)
+        self.dec4 = GhostModule(48, 48)
 
-        self.up2 = nn.Conv2d(16 + 12, 12, 1, bias=False)
-        self.dec2 = GhostModule(12, 12)
+        self.up3 = nn.Conv2d(48 + 32, 32, 1, bias=False)
+        self.dec3 = GhostModule(32, 32)
 
-        self.up1 = nn.Conv2d(12 + 8, 8, 1, bias=False)
-        self.dec1 = GhostModule(8, 8)
+        self.up2 = nn.Conv2d(32 + 24, 24, 1, bias=False)
+        self.dec2 = GhostModule(24, 24)
 
-        self.outc = nn.Conv2d(8, num_classes, 1)
+        self.up1 = nn.Conv2d(24 + 16, 16, 1, bias=False)
+        self.dec1 = GhostModule(16, 16)
+
+        self.outc = nn.Conv2d(16, num_classes, 1)
 
     def forward(self, x):
         _, _, h, w = x.shape
@@ -216,8 +219,14 @@ class GhostRepModel(nn.Module):
         x2 = self.down1(x1)
         x3 = self.down2(x2)
         x4 = self.down3(x3)
+        x5 = self.down4(x4)
 
-        x = F.interpolate(x4, size=x3.shape[2:], mode="bilinear", align_corners=False)
+        x = F.interpolate(x5, size=x4.shape[2:], mode="bilinear", align_corners=False)
+        x = torch.cat([x, x4], dim=1)
+        x = self.up4(x)
+        x = self.dec4(x)
+
+        x = F.interpolate(x, size=x3.shape[2:], mode="bilinear", align_corners=False)
         x = torch.cat([x, x3], dim=1)
         x = self.up3(x)
         x = self.dec3(x)
